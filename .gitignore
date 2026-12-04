@@ -1,5 +1,7 @@
 # Created by https://www.toptal.com/developers/gitignore/api/patch
 # Edit at https://www.toptal.com/developers/gitignore?templates=patch
 
-
+node_modules
+dist
+.env
 # End of https://www.toptal.com/developers/gitignore/api/patch
