@@ -7,12 +7,17 @@ import { btn, Field, input, primary } from '../../lib/ui'
 import Attachments from '../files/Attachments'
 import { addFile } from '../files/fileStore'
 import { billSchema, num, type BillValues } from './schema'
+import { parseBillText, type ParsedBill } from '../../lib/billImport'
+import { extractPdfText } from '../../lib/pdfText'
 
 interface Props { unitId: string; clientId: string; initial: EnergyBill | null; siblings: EnergyBill[]; onDone: () => void }
 
 export default function BillForm({ unitId, clientId, initial, siblings, onDone }: Props) {
   const [file, setFile] = useState<File | null>(null)
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<BillValues>({
+  const [imported, setImported] = useState<ParsedBill | null>(null)
+  const [importHistory, setImportHistory] = useState(true)
+  const [note, setNote] = useState('')
+  const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } = useForm<BillValues>({
     resolver: zodResolver(billSchema),
     defaultValues: {
       referenceMonth: initial?.referenceMonth ?? '', consumptionKwh: initial ? String(initial.consumptionKwh) : '',
@@ -21,6 +26,23 @@ export default function BillForm({ unitId, clientId, initial, siblings, onDone }
       billNumber: initial?.billNumber ?? '', notes: initial?.notes ?? '',
     },
   })
+
+  const set = (k: keyof BillValues, v?: string | number) => { if (v !== undefined) setValue(k, String(v), { shouldValidate: true, shouldDirty: true }) }
+  const pendingCount = imported ? imported.history.filter(h => h.month !== imported.referenceMonth && !siblings.some(b => b.referenceMonth === h.month)).length : 0
+
+  const onFile = async (f: File | null) => {
+    setFile(f); setImported(null); setNote('')
+    if (!f) return
+    if (f.type !== 'application/pdf') { setNote('Preenchimento automático só para PDF com texto. Preencha manualmente.'); return }
+    setNote('Lendo o PDF…')
+    try {
+      const p = parseBillText(await extractPdfText(f))
+      if (!p) { setNote('Layout não reconhecido (suportado: CEMIG). Preencha manualmente.'); return }
+      set('referenceMonth', p.referenceMonth); set('consumptionKwh', p.consumptionKwh); set('amountBrl', p.amountBrl?.toFixed(2))
+      set('readingDate', p.readingDate); set('billingDays', p.billingDays); set('tariff', p.tariff); set('billNumber', p.billNumber)
+      setImported(p); setNote(`Campos preenchidos a partir da fatura ${p.utility}. Confira antes de salvar.`)
+    } catch { setNote('Não foi possível ler o PDF. Preencha manualmente.') }
+  }
 
   const submit = handleSubmit(async v => {
     const dup = siblings.some(b => b.referenceMonth === v.referenceMonth && b.id !== initial?.id)
@@ -37,6 +59,13 @@ export default function BillForm({ unitId, clientId, initial, siblings, onDone }
       try { await addFile(file, { ownerType: 'energyBill', ownerId: id, clientId, category: 'conta-de-energia' }) }
       catch (e) { alert(`Conta salva, mas o anexo falhou: ${(e as Error).message}`) }
     }
+    if (imported && importHistory) {
+      const have = new Set([...siblings.map(b => b.referenceMonth), v.referenceMonth])
+      for (const h of imported.history) {
+        if (have.has(h.month)) continue
+        await billsRepo.create({ unitId, referenceMonth: h.month, consumptionKwh: h.kwh, amountBrl: null, readingDate: null, billingDays: h.days, tariff: '', billNumber: '', notes: `Importado do histórico da fatura ${imported.referenceMonth ?? ''}`.trim() })
+      }
+    }
     onDone()
   })
 
@@ -51,10 +80,23 @@ export default function BillForm({ unitId, clientId, initial, siblings, onDone }
       <Field label="Nº de identificação da conta"><input className={input} {...register('billNumber')} /></Field>
       <div className="md:col-span-2"><Field label="Observações"><input className={input} {...register('notes')} /></Field></div>
       <div className="md:col-span-3">
-        <Field label="Anexar foto ou PDF da conta (até 25 MB)">
-          <input type="file" accept="image/*,application/pdf" className={input} onChange={e => setFile(e.target.files?.[0] ?? null)} />
+        <Field label="Anexar a conta (PDF com texto preenche os campos; até 25 MB)">
+          <input type="file" accept="image/*,application/pdf" className={input} onChange={e => void onFile(e.target.files?.[0] ?? null)} />
         </Field>
         {initial && <Attachments ownerId={initial.id} canRemove />}
+        {note && <p role="status" className="mt-2 text-sm">{note}</p>}
+        {imported && (
+          <div className="mt-2 space-y-2 rounded-md border border-line bg-surface p-3 text-sm">
+            {imported.warnings.map(w => <p key={w} className="text-accent">{w}</p>)}
+            {imported.installationNumber && <p className="text-muted">Unidade consumidora na fatura: {imported.installationNumber}</p>}
+            {pendingCount > 0 && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={importHistory} onChange={e => setImportHistory(e.target.checked)} />
+                Também criar {pendingCount} conta(s) do histórico da fatura (só mês, kWh e dias)
+              </label>
+            )}
+          </div>
+        )}
       </div>
       <div className="flex gap-2 md:col-span-3">
         <button disabled={isSubmitting} className={primary}>Salvar conta</button>

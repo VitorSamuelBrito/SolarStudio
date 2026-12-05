@@ -19,9 +19,10 @@ export default defineConfig(({ mode }) => {
             { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
           ],
         },
-        workbox: { globPatterns: ['**/*.{js,css,html,png,svg}'], navigateFallback: '/index.html' },
+        workbox: { globPatterns: ['**/*.{js,mjs,css,html,png,svg}'], maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, navigateFallback: '/index.html' },
       }),
     ],
+    build: { target: 'es2022' },
     test: { environment: 'node', include: ['src/**/*.test.ts'] },
   }
 })
