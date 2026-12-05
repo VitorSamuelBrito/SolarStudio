@@ -5,10 +5,11 @@ import { db } from '../database/db'
 import { APP_NAME } from './config'
 import ClientsPage from '../features/clients/ClientsPage'
 import SettingsPage from '../features/settings/SettingsPage'
+import EnergyBillsPage from '../features/energy-bills/EnergyBillsPage'
 
 const MODULES = [
   { path: '/', label: 'Dashboard', ready: true }, { path: '/clientes', label: 'Clientes', ready: true },
-  { path: '/contas', label: 'Contas de energia' }, { path: '/projetos', label: 'Projetos solares' },
+  { path: '/contas', label: 'Contas de energia', ready: true }, { path: '/projetos', label: 'Projetos solares' },
   { path: '/dimensionamento', label: 'Dimensionamento' }, { path: '/equipamentos', label: 'Equipamentos e materiais' },
   { path: '/orcamentos', label: 'Orçamentos' }, { path: '/obras', label: 'Obras' }, { path: '/vistorias', label: 'Vistorias' },
   { path: '/documentacao', label: 'Documentação técnica' }, { path: '/arquivos', label: 'Arquivos' },
@@ -51,6 +52,7 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/clientes" element={<ClientsPage />} />
+            <Route path="/contas" element={<EnergyBillsPage />} />
             <Route path="/configuracoes" element={<SettingsPage />} />
             {MODULES.filter(m => !m.ready).map(m => <Route key={m.path} path={m.path} element={<Placeholder name={m.label} />} />)}
           </Routes>

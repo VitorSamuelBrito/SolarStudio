@@ -10,7 +10,10 @@ export interface EnergyBill extends BaseEntity {
   unitId: string; referenceMonth: string; readingDate: string | null; consumptionKwh: number
   amountBrl: number | null; billingDays: number | null; tariff: string; billNumber: string; notes: string
 }
-export interface FileMeta extends BaseEntity { name: string; mime: string; size: number; clientId: string | null; projectId: string | null; category: string; description: string }
+export interface FileMeta extends BaseEntity {
+  name: string; mime: string; size: number; ownerType: string; ownerId: string
+  clientId: string | null; projectId: string | null; category: string; description: string
+}
 export interface SyncOp { seq?: number; entity: string; entityId: string; op: 'upsert' | 'delete'; status: 'pending' | 'failed' | 'done'; attempts: number; createdAt: string }
 
 class SolarDB extends Dexie {
@@ -31,6 +34,8 @@ class SolarDB extends Dexie {
       fileBlobs: 'id',
       syncQueue: '++seq, status, [entity+entityId]',
     })
+    // v2: arquivos passam a ter dono (ownerType/ownerId) indexado
+    this.version(2).stores({ files: 'id, ownerId, clientId, projectId, category' })
   }
 }
 export const db = new SolarDB()
