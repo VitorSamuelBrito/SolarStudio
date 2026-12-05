@@ -54,3 +54,11 @@ export function averageLast12(bills: BillInput[], windowEnd?: YearMonth): Averag
     formula: n ? `(${used.map(m => m.kwh).join(' + ')}) / ${n} = ${(sumKwh / n).toFixed(2)} kWh/mês` : 'Sem dados válidos',
   }
 }
+
+/** Compara a janela de 12 meses atual com os 12 meses imediatamente anteriores. */
+export function compareWithPrevious(bills: BillInput[], windowEnd?: YearMonth) {
+  const current = averageLast12(bills, windowEnd)
+  const previous = current.windowEnd ? averageLast12(bills, addMonths(current.windowEnd, -12)) : null
+  const variationPct = current.average !== null && previous?.average ? ((current.average - previous.average) / previous.average) * 100 : null
+  return { current, previous, variationPct }
+}

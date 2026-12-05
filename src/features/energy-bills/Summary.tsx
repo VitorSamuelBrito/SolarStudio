@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { averageLast12, type MonthStatus } from '../../lib/energyAverage'
+import { compareWithPrevious, type MonthStatus } from '../../lib/energyAverage'
 import type { EnergyBill } from '../../database/db'
 
 const label = (m: string) => `${m.slice(5)}/${m.slice(2, 4)}`
@@ -27,7 +27,7 @@ function Chart({ months }: { months: MonthStatus[] }) {
 }
 
 export default function Summary({ bills }: { bills: EnergyBill[] }) {
-  const r = useMemo(() => averageLast12(bills), [bills])
+  const { current: r, previous: prev, variationPct } = useMemo(() => compareWithPrevious(bills), [bills])
   if (r.kind === 'none' || !r.windowEnd || r.average === null) return <p className="text-sm text-muted">Cadastre contas para ver a média e o gráfico.</p>
   return (
     <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
@@ -40,6 +40,14 @@ export default function Summary({ bills }: { bills: EnergyBill[] }) {
       <p className="text-xs text-muted">Tracejado cinza = mês ausente · tracejado laranja = mês duplicado (fora do cálculo).</p>
       {r.missingMonths.length > 0 && <p className="text-sm">Meses ausentes: {r.missingMonths.map(label).join(', ')}</p>}
       {r.duplicateMonths.length > 0 && <p role="alert" className="text-sm text-accent">Meses com duplicidade: {r.duplicateMonths.map(label).join(', ')}</p>}
+      {prev && prev.average !== null && prev.windowEnd && (
+        <p className="text-sm">
+          Janela anterior ({label(prev.months[0].month)} a {label(prev.windowEnd)}): {prev.average.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kWh/mês
+          {prev.kind === 'partial' && ` (parcial: ${prev.validMonths}/12)`}
+          {variationPct !== null && <> · variação <strong>{variationPct > 0 ? '+' : ''}{variationPct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</strong></>}
+          {(prev.kind === 'partial' || r.kind === 'partial') && <span className="text-muted"> — médias parciais: interprete com cautela.</span>}
+        </p>
+      )}
       <code className="block text-xs text-muted break-words">{r.formula}</code>
     </div>
   )

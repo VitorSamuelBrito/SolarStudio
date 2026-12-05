@@ -51,3 +51,17 @@ export async function removeFile(id: string): Promise<void> {
 export async function removeOwnerFiles(ownerId: string): Promise<void> {
   for (const f of await listFiles(ownerId)) await removeFile(f.id)
 }
+
+/** Troca o conteúdo de um anexo mantendo o mesmo id (metadados e binário na mesma transação). */
+export async function replaceFile(id: string, file: File): Promise<void> {
+  if (file.size > MAX_FILE_BYTES) throw new Error('Arquivo maior que 25 MB.')
+  try {
+    await db.transaction('rw', [db.files, db.fileBlobs, db.syncQueue], async () => {
+      await filesRepo.update(id, { name: file.name, mime: file.type, size: file.size })
+      await db.fileBlobs.put({ id, blob: file })
+    })
+  } catch (e) {
+    if ((e as Error).name === 'QuotaExceededError') throw new Error('Armazenamento do navegador cheio. Exporte um backup e libere espaço.')
+    throw e
+  }
+}

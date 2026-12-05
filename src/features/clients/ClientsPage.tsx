@@ -5,6 +5,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { clientsRepo } from '../../database/repository'
 import type { Client } from '../../database/db'
 import { clientSchema, type ClientFormValues } from './schema'
+import ClientFiles from './ClientFiles'
+import ClientHistory from './ClientHistory'
+import { countClientDependents, removeClientCascade } from './clientService'
 
 const input = 'w-full rounded-md bg-surface border border-line px-3 py-2 text-sm'
 const btn = 'rounded-md px-3 py-2 text-sm border border-line hover:bg-surface'
@@ -45,6 +48,13 @@ function ClientForm({ initial, onDone }: { initial: Client | null; onDone: () =>
 export default function ClientsPage() {
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState<Client | 'new' | null>(null)
+  const [panel, setPanel] = useState<{ id: string; kind: 'files' | 'history' } | null>(null)
+  const toggle = (id: string, kind: 'files' | 'history') => setPanel(p => (p?.id === id && p.kind === kind ? null : { id, kind }))
+  const deleteClient = async (c: Client) => {
+    const d = await countClientDependents(c.id)
+    const extra = d.units + d.bills + d.files > 0 ? `\nTambém serão excluídos: ${d.units} unidade(s), ${d.bills} conta(s) e ${d.files} arquivo(s).` : ''
+    if (confirm(`Excluir "${c.name}"?${extra}`)) await removeClientCascade(c.id)
+  }
   const clients = useLiveQuery(() => clientsRepo.list(), [])
   const list = useMemo(() => {
     const t = q.trim().toLowerCase(), d = q.replace(/\D/g, '')
@@ -70,10 +80,14 @@ export default function ClientsPage() {
                   <div className="text-xs text-muted">{[c.document, c.phone, c.email, [c.city, c.state].filter(Boolean).join('/')].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div className="flex gap-2">
+                  <button className={btn} onClick={() => toggle(c.id, 'files')}>Anexos</button>
+                  <button className={btn} onClick={() => toggle(c.id, 'history')}>Histórico</button>
                   <button className={btn} onClick={() => setEditing(c)}>Editar</button>
                   <button className={btn} onClick={() => clientsRepo.update(c.id, { archived: !c.archived })}>{c.archived ? 'Reativar' : 'Arquivar'}</button>
-                  <button className={btn} onClick={() => { if (confirm(`Excluir "${c.name}"?`)) void clientsRepo.remove(c.id) }}>Excluir</button>
+                  <button className={btn} onClick={() => void deleteClient(c)}>Excluir</button>
                 </div>
+                {panel?.id === c.id && panel.kind === 'files' && <ClientFiles clientId={c.id} />}
+                {panel?.id === c.id && panel.kind === 'history' && <ClientHistory clientId={c.id} />}
               </li>
             ))}
           </ul>}

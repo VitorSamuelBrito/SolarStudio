@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isValidCnpj, isValidCpf } from '../../lib/documents'
 
 export const clientSchema = z.object({
   kind: z.enum(['PF', 'PJ']),
@@ -10,8 +11,8 @@ export const clientSchema = z.object({
   state: z.string().max(2, 'Use a sigla (ex.: MG)'),
   notes: z.string(),
 }).superRefine((v, ctx) => {
-  const d = v.document.replace(/\D/g, '')
-  const len = v.kind === 'PF' ? 11 : 14
-  if (d && d.length !== len) ctx.addIssue({ code: 'custom', path: ['document'], message: v.kind === 'PF' ? 'CPF deve ter 11 dígitos' : 'CNPJ deve ter 14 dígitos' })
+  if (v.document.trim() === '') return
+  const ok = v.kind === 'PF' ? isValidCpf(v.document) : isValidCnpj(v.document)
+  if (!ok) ctx.addIssue({ code: 'custom', path: ['document'], message: v.kind === 'PF' ? 'CPF inválido' : 'CNPJ inválido' })
 })
 export type ClientFormValues = z.infer<typeof clientSchema>

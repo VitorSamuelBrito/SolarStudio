@@ -1,4 +1,4 @@
-# Solar Studio (nome configurável via VITE_APP_NAME)
+# Solar Studio
     npm install      # gera o package-lock.json
     npm run dev      # desenvolvimento
     npm test         # testes (média de 12 meses)

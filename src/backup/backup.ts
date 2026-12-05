@@ -1,19 +1,24 @@
 import { db } from '../database/db'
 
-const TABLES = ['clients', 'consumerUnits', 'energyBills', 'files', 'syncQueue'] as const
+const TABLES = ['clients', 'consumerUnits', 'energyBills', 'files', 'changeLog', 'syncQueue'] as const
 const FORMAT = 'solar-studio-backup'
-const VERSION = 2
+const VERSION = 3
 
 interface BlobEntry { id: string; type: string; base64: string }
 export interface BackupFile { format: string; version: number; exportedAt: string; data: Record<string, unknown[]>; blobs: BlobEntry[] }
 
-const toB64 = (b: Blob) => new Promise<string>((res, rej) => {
-  const r = new FileReader()
-  r.onload = () => res((r.result as string).split(',')[1] ?? '')
-  r.onerror = () => rej(r.error)
-  r.readAsDataURL(b)
-})
-const fromB64 = async (b64: string, type: string) => (await fetch(`data:${type};base64,${b64}`)).blob()
+const toB64 = async (b: Blob) => {
+  const bytes = new Uint8Array(await b.arrayBuffer())
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(s)
+}
+const fromB64 = (b64: string, type: string) => {
+  const bin = atob(b64)
+  const u = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i)
+  return new Blob([u], { type })
+}
 
 export async function exportBackup(): Promise<Blob> {
   const data: Record<string, unknown[]> = {}
@@ -24,15 +29,15 @@ export async function exportBackup(): Promise<Blob> {
   return new Blob([JSON.stringify(file)], { type: 'application/json' })
 }
 
-/** Valida o arquivo ANTES de restaurar. Aceita backups v1 (sem arquivos) e v2. */
+/** Valida o arquivo ANTES de restaurar. Aceita backups v1, v2 e v3. */
 export async function parseBackup(file: File): Promise<BackupFile> {
   let json: BackupFile
   try { json = JSON.parse(await file.text()) } catch { throw new Error('O arquivo não é um JSON válido.') }
-  if (json?.format !== FORMAT || ![1, 2].includes(json.version)) throw new Error('Arquivo de backup inválido ou de versão não suportada.')
+  if (json?.format !== FORMAT || ![1, 2, 3].includes(json.version)) throw new Error('Arquivo de backup inválido ou de versão não suportada.')
   json.data ??= {}
   for (const t of TABLES) {
     if (Array.isArray(json.data[t])) continue
-    if (json.version === 1 && t === 'files') json.data.files = []
+    if ((json.version < 2 && t === 'files') || (json.version < 3 && t === 'changeLog')) json.data[t] = []
     else throw new Error(`Backup incompleto: tabela "${t}" ausente.`)
   }
   json.blobs ??= []
@@ -47,7 +52,7 @@ export const summarize = (b: BackupFile) =>
 
 /** Converte os binários ANTES da transação (fetch não pode rodar dentro dela) e substitui tudo de uma vez. */
 export async function restoreBackup(b: BackupFile): Promise<void> {
-  const blobRows = await Promise.all(b.blobs.map(async e => ({ id: e.id, blob: await fromB64(e.base64, e.type) })))
+  const blobRows = b.blobs.map(e => ({ id: e.id, blob: fromB64(e.base64, e.type) }))
   await db.transaction('rw', [...TABLES.map(t => db.table(t)), db.fileBlobs], async () => {
     for (const t of TABLES) { await db.table(t).clear(); await db.table(t).bulkAdd(b.data[t]) }
     await db.fileBlobs.clear()
