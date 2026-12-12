@@ -7,12 +7,13 @@ import ClientsPage from '../features/clients/ClientsPage'
 import SettingsPage from '../features/settings/SettingsPage'
 import EnergyBillsPage from '../features/energy-bills/EnergyBillsPage'
 import EquipmentPage from '../features/equipment/EquipmentPage'
+import BudgetsPage from '../features/budgets/BudgetsPage'
 
 const MODULES = [
   { path: '/', label: 'Dashboard', ready: true }, { path: '/clientes', label: 'Clientes', ready: true },
   { path: '/contas', label: 'Contas de energia', ready: true }, { path: '/projetos', label: 'Projetos solares' },
   { path: '/dimensionamento', label: 'Dimensionamento' }, { path: '/equipamentos', label: 'Equipamentos e materiais', ready: true },
-  { path: '/orcamentos', label: 'Orçamentos' }, { path: '/obras', label: 'Obras' }, { path: '/vistorias', label: 'Vistorias' },
+  { path: '/orcamentos', label: 'Orçamentos', ready: true }, { path: '/obras', label: 'Obras' }, { path: '/vistorias', label: 'Vistorias' },
   { path: '/documentacao', label: 'Documentação técnica' }, { path: '/arquivos', label: 'Arquivos' },
   { path: '/configuracoes', label: 'Configurações e backups', ready: true },
 ]
@@ -55,6 +56,7 @@ function Shell() {
             <Route path="/clientes" element={<ClientsPage />} />
             <Route path="/contas" element={<EnergyBillsPage />} />
             <Route path="/equipamentos" element={<EquipmentPage />} />
+            <Route path="/orcamentos" element={<BudgetsPage />} />
             <Route path="/configuracoes" element={<SettingsPage />} />
             {MODULES.filter(m => !m.ready).map(m => <Route key={m.path} path={m.path} element={<Placeholder name={m.label} />} />)}
           </Routes>

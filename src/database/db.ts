@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { MovementType } from '../lib/stock'
+import type { TaxMode } from '../lib/budget'
 
 export interface BaseEntity { id: string; createdAt: string; updatedAt: string; deletedAt: string | null; version: number }
 export interface Client extends BaseEntity {
@@ -26,6 +27,15 @@ export interface StockMovement extends BaseEntity {
   itemId: string; type: MovementType; quantity: number; unitCost: number | null
   projectId: string | null; fromReservation: boolean; note: string; occurredAt: string
 }
+export type BudgetStatus = 'draft' | 'sent' | 'approved' | 'rejected' | 'expired'
+/** Linha do orçamento: CÓPIA dos dados do catálogo no momento da proposta (preço e custo em centavos). */
+export interface BudgetLine { id: string; catalogItemId: string | null; code: string; description: string; unit: string; quantity: number; unitPriceCents: number; unitCostCents: number }
+export interface Budget extends BaseEntity {
+  number: string; clientId: string; projectId: string | null; status: BudgetStatus; lines: BudgetLine[]
+  laborCents: number; transportCents: number; otherCents: number; discountPct: number; discountCents: number
+  taxRatePct: number; taxMode: TaxMode; validUntil: string; paymentTerms: string; notes: string
+}
+export interface Setting { key: string; value: unknown }
 export interface ChangeLogEntry { id: string; entity: string; entityId: string; at: string; action: 'create' | 'update' | 'delete'; changes: Record<string, [unknown, unknown]> }
 export interface SyncOp { seq?: number; entity: string; entityId: string; op: 'upsert' | 'delete'; status: 'pending' | 'failed' | 'done'; attempts: number; createdAt: string }
 
@@ -39,6 +49,8 @@ class SolarDB extends Dexie {
   changeLog!: Table<ChangeLogEntry, string>
   catalogItems!: Table<CatalogItem, string>
   stockMovements!: Table<StockMovement, string>
+  budgets!: Table<Budget, string>
+  settings!: Table<Setting, string>
 
   constructor() {
     super('solar-studio')
@@ -56,6 +68,8 @@ class SolarDB extends Dexie {
     this.version(3).stores({ changeLog: 'id, entityId, at' })
     // v4: catálogo e movimentações de estoque
     this.version(4).stores({ catalogItems: 'id, code, category, status, name', stockMovements: 'id, itemId, occurredAt' })
+    // v5: orçamentos e configurações
+    this.version(5).stores({ budgets: 'id, number, clientId, status, updatedAt', settings: 'key' })
   }
 }
 export const db = new SolarDB()

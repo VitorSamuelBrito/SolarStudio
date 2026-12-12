@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CompanyForm from './CompanyForm'
 import { exportBackup, parseBackup, restoreBackup, summarize } from '../../backup/backup'
 
 export default function SettingsPage() {
@@ -28,6 +29,7 @@ export default function SettingsPage() {
         <button className="rounded-md border border-line px-4 py-2 text-sm hover:bg-surface" onClick={persist}>Solicitar armazenamento persistente</button>
       </div>
       {msg && <p role="status" className="text-sm">{msg}</p>}
+      <CompanyForm />
     </section>
   )
 }
