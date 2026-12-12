@@ -4,3 +4,5 @@ import { createRepository } from './repository'
 export const unitsRepo = createRepository(db.consumerUnits, 'consumerUnit')
 export const billsRepo = createRepository(db.energyBills, 'energyBill')
 export const filesRepo = createRepository(db.files, 'file')
+export const catalogRepo = createRepository(db.catalogItems, 'catalogItem', { audit: true })
+export const movementsRepo = createRepository(db.stockMovements, 'stockMovement')

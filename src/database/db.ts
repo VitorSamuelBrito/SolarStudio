@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import type { MovementType } from '../lib/stock'
 
 export interface BaseEntity { id: string; createdAt: string; updatedAt: string; deletedAt: string | null; version: number }
 export interface Client extends BaseEntity {
@@ -14,6 +15,17 @@ export interface FileMeta extends BaseEntity {
   name: string; mime: string; size: number; ownerType: string; ownerId: string
   clientId: string | null; projectId: string | null; category: string; description: string
 }
+export type Category = 'module' | 'inverter' | 'microinverter' | 'structure' | 'fastener' | 'cable' | 'connector' | 'breaker' | 'spd' | 'panel' | 'conduit' | 'grounding' | 'other'
+export interface CatalogItem extends BaseEntity {
+  code: string; name: string; category: Category; manufacturer: string; model: string; unit: string
+  costPrice: number; salePrice: number; supplier: string; minStock: number; status: 'active' | 'inactive'
+  specs: Record<string, string>
+}
+/** Movimentações são imutáveis: correções são feitas com novos lançamentos (ajuste). */
+export interface StockMovement extends BaseEntity {
+  itemId: string; type: MovementType; quantity: number; unitCost: number | null
+  projectId: string | null; fromReservation: boolean; note: string; occurredAt: string
+}
 export interface ChangeLogEntry { id: string; entity: string; entityId: string; at: string; action: 'create' | 'update' | 'delete'; changes: Record<string, [unknown, unknown]> }
 export interface SyncOp { seq?: number; entity: string; entityId: string; op: 'upsert' | 'delete'; status: 'pending' | 'failed' | 'done'; attempts: number; createdAt: string }
 
@@ -25,6 +37,8 @@ class SolarDB extends Dexie {
   fileBlobs!: Table<{ id: string; blob: Blob }, string>
   syncQueue!: Table<SyncOp, number>
   changeLog!: Table<ChangeLogEntry, string>
+  catalogItems!: Table<CatalogItem, string>
+  stockMovements!: Table<StockMovement, string>
 
   constructor() {
     super('solar-studio')
@@ -40,6 +54,8 @@ class SolarDB extends Dexie {
     this.version(2).stores({ files: 'id, ownerId, clientId, projectId, category' })
     // v3: histórico de alterações
     this.version(3).stores({ changeLog: 'id, entityId, at' })
+    // v4: catálogo e movimentações de estoque
+    this.version(4).stores({ catalogItems: 'id, code, category, status, name', stockMovements: 'id, itemId, occurredAt' })
   }
 }
 export const db = new SolarDB()
