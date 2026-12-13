@@ -1,6 +1,6 @@
 export type Changes = Record<string, [unknown, unknown]>
 const IGNORED = new Set(['id', 'createdAt', 'updatedAt', 'deletedAt', 'version'])
-const SENSITIVE = new Set(['document']) // o histórico registra que mudou, nunca os valores
+const SENSITIVE = new Set(['document', 'roof', 'modules', 'moduleSpec', 'lines']) // o histórico registra que mudou, nunca os valores (dado pessoal ou volumoso)
 
 /** Campos do patch cujo valor realmente muda em relação ao registro atual. */
 export function diffRecord(before: object, patch: object): Changes {

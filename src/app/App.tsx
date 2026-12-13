@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../database/db'
@@ -8,10 +8,14 @@ import SettingsPage from '../features/settings/SettingsPage'
 import EnergyBillsPage from '../features/energy-bills/EnergyBillsPage'
 import EquipmentPage from '../features/equipment/EquipmentPage'
 import BudgetsPage from '../features/budgets/BudgetsPage'
+import ProjectsPage from '../features/solar-projects/ProjectsPage'
+
+// o editor 3D (Three.js) é pesado: só é carregado ao abrir um projeto
+const ProjectEditor = lazy(() => import('../features/solar-projects/ProjectEditor'))
 
 const MODULES = [
   { path: '/', label: 'Dashboard', ready: true }, { path: '/clientes', label: 'Clientes', ready: true },
-  { path: '/contas', label: 'Contas de energia', ready: true }, { path: '/projetos', label: 'Projetos solares' },
+  { path: '/contas', label: 'Contas de energia', ready: true }, { path: '/projetos', label: 'Projetos solares', ready: true },
   { path: '/dimensionamento', label: 'Dimensionamento' }, { path: '/equipamentos', label: 'Equipamentos e materiais', ready: true },
   { path: '/orcamentos', label: 'Orçamentos', ready: true }, { path: '/obras', label: 'Obras' }, { path: '/vistorias', label: 'Vistorias' },
   { path: '/documentacao', label: 'Documentação técnica' }, { path: '/arquivos', label: 'Arquivos' },
@@ -57,6 +61,8 @@ function Shell() {
             <Route path="/contas" element={<EnergyBillsPage />} />
             <Route path="/equipamentos" element={<EquipmentPage />} />
             <Route path="/orcamentos" element={<BudgetsPage />} />
+            <Route path="/projetos" element={<ProjectsPage />} />
+            <Route path="/projetos/:id" element={<Suspense fallback={<p className="text-muted">Carregando editor…</p>}><ProjectEditor /></Suspense>} />
             <Route path="/configuracoes" element={<SettingsPage />} />
             {MODULES.filter(m => !m.ready).map(m => <Route key={m.path} path={m.path} element={<Placeholder name={m.label} />} />)}
           </Routes>

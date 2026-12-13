@@ -1,9 +1,9 @@
 import { db } from '../database/db'
 
-const TABLES = ['clients', 'consumerUnits', 'energyBills', 'files', 'changeLog', 'catalogItems', 'stockMovements', 'budgets', 'settings', 'syncQueue'] as const
+const TABLES = ['clients', 'consumerUnits', 'energyBills', 'files', 'changeLog', 'catalogItems', 'stockMovements', 'budgets', 'settings', 'projects', 'projectVersions', 'syncQueue'] as const
 const FORMAT = 'solar-studio-backup'
-const SINCE: Record<string, number> = { files: 2, changeLog: 3, catalogItems: 4, stockMovements: 4, budgets: 5, settings: 5 } // versão em que cada tabela surgiu
-const VERSION = 5
+const SINCE: Record<string, number> = { files: 2, changeLog: 3, catalogItems: 4, stockMovements: 4, budgets: 5, settings: 5, projects: 6, projectVersions: 6 } // versão em que cada tabela surgiu
+const VERSION = 6
 
 interface BlobEntry { id: string; type: string; base64: string }
 export interface BackupFile { format: string; version: number; exportedAt: string; data: Record<string, unknown[]>; blobs: BlobEntry[] }
@@ -30,11 +30,11 @@ export async function exportBackup(): Promise<Blob> {
   return new Blob([JSON.stringify(file)], { type: 'application/json' })
 }
 
-/** Valida o arquivo ANTES de restaurar. Aceita backups das versões 1 a 5. */
+/** Valida o arquivo ANTES de restaurar. Aceita backups das versões 1 a 6. */
 export async function parseBackup(file: File): Promise<BackupFile> {
   let json: BackupFile
   try { json = JSON.parse(await file.text()) } catch { throw new Error('O arquivo não é um JSON válido.') }
-  if (json?.format !== FORMAT || ![1, 2, 3, 4, 5].includes(json.version)) throw new Error('Arquivo de backup inválido ou de versão não suportada.')
+  if (json?.format !== FORMAT || ![1, 2, 3, 4, 5, 6].includes(json.version)) throw new Error('Arquivo de backup inválido ou de versão não suportada.')
   json.data ??= {}
   for (const t of TABLES) {
     if (Array.isArray(json.data[t])) continue

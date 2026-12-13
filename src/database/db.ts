@@ -1,6 +1,8 @@
 import Dexie, { type Table } from 'dexie'
 import type { MovementType } from '../lib/stock'
 import type { TaxMode } from '../lib/budget'
+import type { ModuleSpec, Obstacle, PlacedModule } from '../editor3d/geometry/layout'
+import type { RoofPlane } from '../editor3d/geometry/roof'
 
 export interface BaseEntity { id: string; createdAt: string; updatedAt: string; deletedAt: string | null; version: number }
 export interface Client extends BaseEntity {
@@ -35,6 +37,12 @@ export interface Budget extends BaseEntity {
   laborCents: number; transportCents: number; otherCents: number; discountPct: number; discountCents: number
   taxRatePct: number; taxMode: TaxMode; validUntil: string; paymentTerms: string; notes: string
 }
+/** Geometria em metros/graus, só dados simples (nada do Three.js é gravado). */
+export interface ProjectGeometry { roof: RoofPlane[]; moduleSpec: ModuleSpec | null; gapM: number; modules: PlacedModule[]; obstacles: Obstacle[] }
+export interface SolarProject extends BaseEntity, ProjectGeometry {
+  name: string; clientId: string | null; address: string; latitude: number | null; longitude: number | null; schemaVersion: 1
+}
+export interface ProjectVersion extends BaseEntity { projectId: string; label: string; geometry: ProjectGeometry }
 export interface Setting { key: string; value: unknown }
 export interface ChangeLogEntry { id: string; entity: string; entityId: string; at: string; action: 'create' | 'update' | 'delete'; changes: Record<string, [unknown, unknown]> }
 export interface SyncOp { seq?: number; entity: string; entityId: string; op: 'upsert' | 'delete'; status: 'pending' | 'failed' | 'done'; attempts: number; createdAt: string }
@@ -51,6 +59,8 @@ class SolarDB extends Dexie {
   stockMovements!: Table<StockMovement, string>
   budgets!: Table<Budget, string>
   settings!: Table<Setting, string>
+  projects!: Table<SolarProject, string>
+  projectVersions!: Table<ProjectVersion, string>
 
   constructor() {
     super('solar-studio')
@@ -70,6 +80,8 @@ class SolarDB extends Dexie {
     this.version(4).stores({ catalogItems: 'id, code, category, status, name', stockMovements: 'id, itemId, occurredAt' })
     // v5: orçamentos e configurações
     this.version(5).stores({ budgets: 'id, number, clientId, status, updatedAt', settings: 'key' })
+    // v6: projetos solares e suas versões
+    this.version(6).stores({ projects: 'id, clientId, name, updatedAt', projectVersions: 'id, projectId, createdAt' })
   }
 }
 export const db = new SolarDB()
